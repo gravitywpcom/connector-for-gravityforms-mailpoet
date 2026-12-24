@@ -66,6 +66,9 @@ When configuring your MailPoet feed within a form, you can set conditions under 
 
 == Changelog ==
 
+= 1.0.3 =
+- Fixed: the MailPoet Lists column in the feed list was always empty.
+
 = 1.0.2 =
 - Added specific capabilities to support the Members plugin.
 

@@ -135,6 +135,19 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 	}
 
 	/**
+	 * Returns the names of the selected MailPoet lists for the feed list page.
+	 *
+	 * @since 1.0.3
+	 *
+	 * @param array<mixed> $feed The current feed.
+	 *
+	 * @return string
+	 */
+	public function get_column_value_mailpoet_list( $feed ) {
+		return implode( ', ', $this->get_selected_lists( $feed ) );
+	}
+
+	/**
 	 * Feed settings fields.
 	 *
 	 * @return array<mixed>
@@ -265,6 +278,26 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 	}
 
 	/**
+	 * Returns the MailPoet lists that are selected in the feed.
+	 *
+	 * @since 1.0.3
+	 *
+	 * @param array<mixed> $feed The current feed.
+	 *
+	 * @return array<string> The escaped list names, keyed by list ID.
+	 */
+	private function get_selected_lists( $feed ) {
+		$selected_lists = array();
+		foreach ( $this->get_mailpoet_lists() as $list ) {
+			if ( rgars( $feed, 'meta/mp_lists_' . $list['value'] ) === '1' ) {
+				$selected_lists[ $list['value'] ] = $list['label'];
+			}
+		}
+
+		return $selected_lists;
+	}
+
+	/**
 	 * Process feed on form submission.
 	 *
 	 * @param array<mixed> $feed The current feed.
@@ -279,15 +312,8 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 			return $entry;
 		}
 
-		$mp_lists = $this->get_mailpoet_lists();
 		// Get the selected MailPoet lists from the feed meta.
-		$selected_lists = array();
-		foreach ( $mp_lists as $list ) {
-			$selected_list = rgar( $feed['meta'], 'mp_lists_' . $list['value'] );
-			if ( $selected_list === '1' ) {
-				$selected_lists[] = $list['value'];
-			}
-		}
+		$selected_lists = array_map( 'strval', array_keys( $this->get_selected_lists( $feed ) ) );
 
 		// Collect email and other fields from the entry..
 		$email      = rgar( $entry, $feed['meta']['mappedfields_email'] );
