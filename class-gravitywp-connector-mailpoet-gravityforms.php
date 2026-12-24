@@ -135,12 +135,25 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 	}
 
 	/**
+	 * Returns the names of the selected MailPoet lists for the feed list page.
+	 *
+	 * @since 1.0.3
+	 *
+	 * @param array<mixed> $feed The current feed.
+	 *
+	 * @return string
+	 */
+	public function get_column_value_mailpoet_list( $feed ) {
+		return implode( ', ', $this->get_selected_lists( $feed ) );
+	}
+
+	/**
 	 * Feed settings fields.
 	 *
 	 * @return array<mixed>
 	 */
 	public function feed_settings_fields() {
-		return array(
+		$settings = array(
 			array(
 				'title'  => esc_html__( 'MailPoet Feed Settings', 'connector-for-gravityforms-mailpoet' ),
 				'fields' => array(
@@ -195,8 +208,55 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 				),
 			),
 		);
+
+		$required_fields = $this->get_required_custom_fields();
+		if ( ! empty( $required_fields ) ) {
+			$warning = sprintf(
+				/* translators: %s: comma separated list of MailPoet custom field names. */
+				esc_html__( 'MailPoet has required custom fields: %s. This connector does not send custom fields, so MailPoet can refuse new subscribers. Make these fields optional in MailPoet to add subscribers with this feed.', 'connector-for-gravityforms-mailpoet' ),
+				'<strong>' . implode( ', ', $required_fields ) . '</strong>'
+			);
+
+			array_unshift(
+				$settings[0]['fields'],
+				array(
+					'name' => 'required_custom_fields_warning',
+					'type' => 'html',
+					'html' => '<div class="alert warning"><p>' . $warning . '</p></div>',
+				)
+			);
+		}
+
+		return $settings;
 	}
 
+	/**
+	 * Returns the names of the required MailPoet custom fields, which this connector can't fill.
+	 *
+	 * @since 1.0.3
+	 *
+	 * @return array<string> The escaped field names.
+	 */
+	private function get_required_custom_fields() {
+		if ( ! class_exists( \MailPoet\API\API::class ) ) {
+			return array();
+		}
+
+		$names = array();
+
+		try {
+			foreach ( \MailPoet\API\API::MP( 'v1' )->getSubscriberFields() as $field ) {
+				// The default fields (email, first_name and last_name) don't have the cf_ prefix.
+				if ( strpos( (string) rgar( $field, 'id' ), 'cf_' ) === 0 && rgars( $field, 'params/required' ) ) {
+					$names[] = esc_html( $field['name'] );
+				}
+			}
+		} catch ( \Exception $e ) {
+			$this->log_error( __METHOD__ . '(): MailPoet API Error: ' . $e->getMessage() );
+		}
+
+		return $names;
+	}
 
 	/**
 	 * Returns the MailPoet lists as settings array.
@@ -265,6 +325,26 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 	}
 
 	/**
+	 * Returns the MailPoet lists that are selected in the feed.
+	 *
+	 * @since 1.0.3
+	 *
+	 * @param array<mixed> $feed The current feed.
+	 *
+	 * @return array<string> The escaped list names, keyed by list ID.
+	 */
+	private function get_selected_lists( $feed ) {
+		$selected_lists = array();
+		foreach ( $this->get_mailpoet_lists() as $list ) {
+			if ( rgars( $feed, 'meta/mp_lists_' . $list['value'] ) === '1' ) {
+				$selected_lists[ $list['value'] ] = $list['label'];
+			}
+		}
+
+		return $selected_lists;
+	}
+
+	/**
 	 * Process feed on form submission.
 	 *
 	 * @param array<mixed> $feed The current feed.
@@ -279,15 +359,8 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 			return $entry;
 		}
 
-		$mp_lists = $this->get_mailpoet_lists();
 		// Get the selected MailPoet lists from the feed meta.
-		$selected_lists = array();
-		foreach ( $mp_lists as $list ) {
-			$selected_list = rgar( $feed['meta'], 'mp_lists_' . $list['value'] );
-			if ( $selected_list === '1' ) {
-				$selected_lists[] = $list['value'];
-			}
-		}
+		$selected_lists = array_map( 'strval', array_keys( $this->get_selected_lists( $feed ) ) );
 
 		// Collect email and other fields from the entry..
 		$email      = rgar( $entry, $feed['meta']['mappedfields_email'] );
@@ -324,8 +397,17 @@ class GravityWP_Connector_MailPoet_GravityForms extends GFFeedAddOn {
 				// Subscriber exists, add to new lists..
 				$mailpoet_api->subscribeToLists( $subscriber['email'], $selected_lists, $options );
 			}
+			if ( empty( $selected_lists ) ) {
+				// MailPoet accepts a new subscriber without a list, for example when the selected lists were deleted.
+				$this->add_note( $entry['id'], esc_html__( 'The subscriber was added to MailPoet, but not to a list, because the lists selected in the feed were not found.', 'connector-for-gravityforms-mailpoet' ), 'error' );
+			} else {
+				$this->add_note( $entry['id'], esc_html__( 'The subscriber was added to the selected MailPoet lists.', 'connector-for-gravityforms-mailpoet' ), 'success' );
+			}
 		} catch ( \Exception $e ) {
 			$this->log_error( __METHOD__ . '(): MailPoet API Error: ' . $e->getMessage() );
+			// MailPoet can also return an error after it saved the subscriber, for example when the confirmation email was not sent.
+			/* translators: %s: error message from MailPoet. */
+			$this->add_note( $entry['id'], sprintf( esc_html__( 'MailPoet returned an error while adding the subscriber: %s', 'connector-for-gravityforms-mailpoet' ), esc_html( $e->getMessage() ) ), 'error' );
 		}
 
 		return $entry;

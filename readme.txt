@@ -3,7 +3,7 @@ Contributors: gravitywp
 Tags: gravity forms, mailpoet, newsletter, integration, connector
 Requires at least: 5.0
 Tested up to: 6.8
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -65,6 +65,11 @@ When configuring your MailPoet feed within a form, you can set conditions under 
 3. Conditional Logic - Set conditions for when subscriptions should occur.
 
 == Changelog ==
+
+= 1.0.3 =
+- Fixed: the MailPoet Lists column in the feed list was always empty.
+- Added: warning in the feed settings when MailPoet has required custom fields, because these can prevent subscribers from being added.
+- Added: entry note when a subscriber is added to MailPoet, or when MailPoet returns an error.
 
 = 1.0.2 =
 - Added specific capabilities to support the Members plugin.
