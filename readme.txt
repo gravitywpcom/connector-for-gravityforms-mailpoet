@@ -68,6 +68,8 @@ When configuring your MailPoet feed within a form, you can set conditions under 
 
 = 1.0.3 =
 - Fixed: the MailPoet Lists column in the feed list was always empty.
+- Added: warning in the feed settings when MailPoet has required custom fields, because these can prevent subscribers from being added.
+- Added: entry note when a subscriber is added to MailPoet, or when MailPoet returns an error.
 
 = 1.0.2 =
 - Added specific capabilities to support the Members plugin.
